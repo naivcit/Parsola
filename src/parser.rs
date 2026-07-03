@@ -57,13 +57,12 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_insert(&mut self) -> Result<Statement, ParseError> {
-        
-        // INSERT INTO users VALUES (1, 'Alice', true);   
+        // INSERT INTO users VALUES (1, 'Alice', true);
         self.expect_peek(Token::Into)?; // Expect next token Into and move past select 
 
         self.next_token()?; // move past Into
-        
-         let table_name = match self.current_token {
+
+        let table_name = match self.current_token {
             Token::Identifier(name) => name.to_string(),
             _ => {
                 return Err(ParseError::UnexpectedToken(format!(
@@ -75,50 +74,52 @@ impl<'a> Parser<'a> {
 
         self.expect_peek(Token::Values)?; // Expect next token as values and move past it 
 
-        self.expect_peek(Token::LeftParen)?;  // Expect next token as ( and move past it 
+        self.expect_peek(Token::LeftParen)?; // Expect next token as ( and move past it 
         self.next_token()?;
-        
+
         let mut values = Vec::new();
 
-        loop {                                                                                                                                                                                            
-                // 6. Parse literal value                                                                                                                                                                     
-                let val = match self.current_token {                                                                                                                                                          
-                    Token::NumericLiteral(val) => {                                                                                                                                                           
-                        let num = val.parse::<i64>().map_err(|_| {                                                                                                                                            
-                            ParseError::UnexpectedToken(format!("Invalid integer literal: {}", val))                                                                                                          
-                        })?;                                                                                                                                                                                  
-                        LiteralValue::Integer(num)                                                                                                                                                            
-                    }                                                                                                                                                                                         
-                    Token::StringLiteral(val) => LiteralValue::Text(val.to_string()),                                                                                                                         
-                    Token::Identifier(val) if val.eq_ignore_ascii_case("true") => {                                                                                                                           
-                        LiteralValue::Boolean(true)                                                                                                                                                           
-                    }                                                                                                                                                                                         
-                    Token::Identifier(val) if val.eq_ignore_ascii_case("false") => {                                                                                                                          
-                        LiteralValue::Boolean(false)                                                                                                                                                          
-                    }                                                                                                                                                                                         
-                    Token::Null => LiteralValue::Null,                                                                                                                                                        
-                    _ => return Err(ParseError::UnexpectedToken(format!(                                                                                                                                      
-                        "Expected literal value, got {:?}",                                                                                                                                                   
-                        self.current_token                                                                                                                                                                    
-                    ))),                                                                                                                                                                                      
-                };                                                                                                                                                                                            
-                                                                                                                                                                                                              
-                values.push(val);                                                                                                                                                                             
-                                                                                                                                                                                                              
-                // 7. Handle progression                                                                                                                                                                      
-                if self.peek_token_is(Token::Comma) {                                                                                                                                                         
-                    self.next_token()?; // move to Comma                                                                                                                                                      
-                    self.next_token()?; // move to next value                                                                                                                                                 
-                } else if self.peek_token_is(Token::RightParen) {                                                                                                                                             
-                    self.next_token()?; // move to RightParen                                                                                                                                                 
-                    break;                                                                                                                                                                                    
-                } else {                                                                                                                                                                                      
-                    return Err(ParseError::UnexpectedToken(format!(                                                                                                                                           
-                        "Expected ',' or ')' after value, got {:?}",                                                                                                                                          
-                        self.next_token                                                                                                                                                                       
-                    )));                                                                                                                                                                                      
-                }                                                                                                                                                                                             
+        loop {
+            // 6. Parse literal value
+            let val = match self.current_token {
+                Token::NumericLiteral(val) => {
+                    let num = val.parse::<i64>().map_err(|_| {
+                        ParseError::UnexpectedToken(format!("Invalid integer literal: {}", val))
+                    })?;
+                    LiteralValue::Integer(num)
+                }
+                Token::StringLiteral(val) => LiteralValue::Text(val.to_string()),
+                Token::Identifier(val) if val.eq_ignore_ascii_case("true") => {
+                    LiteralValue::Boolean(true)
+                }
+                Token::Identifier(val) if val.eq_ignore_ascii_case("false") => {
+                    LiteralValue::Boolean(false)
+                }
+                Token::Null => LiteralValue::Null,
+                _ => {
+                    return Err(ParseError::UnexpectedToken(format!(
+                        "Expected literal value, got {:?}",
+                        self.current_token
+                    )));
+                }
+            };
+
+            values.push(val);
+
+            // 7. Handle progression
+            if self.peek_token_is(Token::Comma) {
+                self.next_token()?; // move to Comma                                                                                                                                                      
+                self.next_token()?; // move to next value                                                                                                                                                 
+            } else if self.peek_token_is(Token::RightParen) {
+                self.next_token()?; // move to RightParen                                                                                                                                                 
+                break;
+            } else {
+                return Err(ParseError::UnexpectedToken(format!(
+                    "Expected ',' or ')' after value, got {:?}",
+                    self.next_token
+                )));
             }
+        }
 
         if self.peek_token_is(Token::Semicolon) {
             self.next_token()?; // consume seli colon                                                                                                                                                                        
@@ -126,10 +127,9 @@ impl<'a> Parser<'a> {
 
         // Step 6: Assemble the AST node
         Ok(Statement::Insert {
-            table : table_name,
+            table: table_name,
             values,
         })
-
     }
 
     fn parse_create(&mut self) -> Result<Statement, ParseError> {
@@ -264,6 +264,14 @@ impl<'a> Parser<'a> {
                 } else {
                     Ok(Expression::Identifier(name.to_string()))
                 }
+            }
+
+            Token::LeftParen => {
+                // for parsing expressions like (a = 1) enclosed inside () , evaluate it first
+                self.next_token()?;
+                let expr = self.parse_expression(Precedence::Lowest)?;
+                self.expect_peek(Token::RightParen)?;
+                Ok(expr)
             }
             Token::NumericLiteral(val) => {
                 let num = val.parse::<i64>().map_err(|_| {
@@ -407,5 +415,90 @@ impl<'a> Parser<'a> {
                 expected, self.next_token
             )))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*; // 1. Import everything from the parent parser module!
+    use crate::ast::Projection;
+
+    #[test]
+    fn test_parse_basic_select() {
+        let sql = "SELECT id, title FROM tasks ";
+        let lexer = Lexer::new(sql);
+        let mut parser = Parser::new(lexer).unwrap();
+
+        let stmt = parser.parse_statement();
+
+        // 2. Verify that parsing succeeded
+        assert!(stmt.is_ok());
+
+        // 3. Extract the statement and assert its structure
+        let ast = stmt.unwrap();
+        assert_eq!(
+            ast,
+            Statement::Select {
+                projection: Projection::Columns(vec!["id".to_string(), "title".to_string()]),
+                from: "tasks".to_string(),
+                selection: None,
+            }
+        );
+    }
+
+    #[test]
+    fn test_parse_basic_insert() {
+        let sql = "Insert into emp values (23, 'Harish', 27) ;";
+        let lexer = Lexer::new(sql);
+        let mut parser = Parser::new(lexer).unwrap();
+
+        let stmt = parser.parse_statement();
+
+        assert!(stmt.is_ok());
+        let ast = stmt.unwrap();
+        assert_eq!(
+            ast,
+            Statement::Insert {
+                table: "emp".to_string(),
+                values: vec![
+                    LiteralValue::Integer(23 as i64),
+                    LiteralValue::Text("Harish".to_string()),
+                    LiteralValue::Integer(27 as i64)
+                ],
+            }
+        );
+    }
+
+    #[test]
+    fn test_parse_basic_create() {
+        let sql = "Create table emp (id INT, name TEXT, age INT)";
+        let lexer = Lexer::new(sql);
+        let mut parser = Parser::new(lexer).unwrap();
+
+        let stmt = parser.parse_statement();
+
+        assert!(stmt.is_ok());
+
+        let ast = stmt.unwrap();
+        assert_eq!(
+            ast,
+            Statement::CreateTable {
+                name: "emp".to_string(),
+                columns: vec![
+                    ColumnDef {
+                        name: "id".to_string(),
+                        data_type: DataType::Integer
+                    },
+                    ColumnDef {
+                        name: "name".to_string(),
+                        data_type: DataType::Text
+                    },
+                    ColumnDef {
+                        name: "age".to_string(),
+                        data_type: DataType::Integer
+                    }
+                ],
+            }
+        );
     }
 }

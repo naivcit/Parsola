@@ -69,26 +69,26 @@ impl Statement {
 
                 result
             }
-             Statement::Insert { table, values } => {                                                                                                                                                      
-                    let mut result = String::new();                                                                                                                                                           
-                    result.push_str(&format!("Insert Into: {}\n", table));                                                                                                                                     
-                                                                                                                                                                                                              
-                    let len = values.len();                                                                                                                                                                   
-                    for (i, val) in values.iter().enumerate() {                                                                                                                                               
-                        let is_last = i == len - 1;                                                                                                                                                           
-                        let marker = if is_last { "└── " } else { "├── " };                                                                                                                                   
-                                                                                                                                                                                                              
-                        let val_str = match val {                                                                                                                                                             
-                            LiteralValue::Integer(num) => format!("{} (Integer)", num),                                                                                                                       
-                            LiteralValue::Text(text) => format!("\"{}\" (Text)", text),                                                                                                                       
-                            LiteralValue::Boolean(b) => format!("{} (Boolean)", b),                                                                                                                           
-                            LiteralValue::Null => "NULL (Null)".to_string(),                                                                                                                                  
-                        };                                                                                                                                                                                    
-                        result.push_str(&format!("{}Value: {}\n", marker, val_str));                                                                                                                          
-                    }                                                                                                                                                                                         
-                                                                                                                                                                                                              
-                    result                                                                                                                                                                                    
-                }        
+            Statement::Insert { table, values } => {
+                let mut result = String::new();
+                result.push_str(&format!("Insert Into: {}\n", table));
+
+                let len = values.len();
+                for (i, val) in values.iter().enumerate() {
+                    let is_last = i == len - 1;
+                    let marker = if is_last { "└── " } else { "├── " };
+
+                    let val_str = match val {
+                        LiteralValue::Integer(num) => format!("{} (Integer)", num),
+                        LiteralValue::Text(text) => format!("\"{}\" (Text)", text),
+                        LiteralValue::Boolean(b) => format!("{} (Boolean)", b),
+                        LiteralValue::Null => "NULL (Null)".to_string(),
+                    };
+                    result.push_str(&format!("{}Value: {}\n", marker, val_str));
+                }
+
+                result
+            }
         }
     }
 }
